@@ -49,7 +49,7 @@ void NiceCover::control(const cover::CoverCall &call) {
       this->hub_->send_control_cmd(cmd_open);
     } else if (target <= cover::COVER_CLOSED) {
       ESP_LOGD(TAG, "Close command");
-      this->hub_->send_control_cmd(cmd_close);
+      this->hub_->close_gate(this->invert_open_close_);
     } else {
       // Intermediate position: move toward target
       float current = this->position;
@@ -67,12 +67,13 @@ void NiceCover::control(const cover::CoverCall &call) {
 void NiceCover::on_state_change_() {
   uint8_t raw_state = this->hub_->get_operation_state();
   float pos = this->hub_->get_position_percent();
+  bool leaf_seq_active = this->hub_->is_leaf_close_active();
 
-  // Encoder often stays at 0% on swing gates while the leaf is physically open. Home Assistant
-  // disables "Close" when position is 0, so align reported % with motor limit states.
-  if (raw_state == STA_OPENED) {
+  // Align reported % with motor limit states (unless a leaf-closing sequence is still in progress
+  // waiting for the second leaf to start/complete).
+  if (!leaf_seq_active && raw_state == STA_OPENED) {
     pos = this->invert_open_close_ ? cover::COVER_CLOSED : cover::COVER_OPEN;
-  } else if (raw_state == STA_CLOSED) {
+  } else if (!leaf_seq_active && raw_state == STA_CLOSED) {
     pos = this->invert_open_close_ ? cover::COVER_OPEN : cover::COVER_CLOSED;
   } else if (this->invert_open_close_) {
     pos = 1.0f - pos;
@@ -88,20 +89,26 @@ void NiceCover::on_state_change_() {
   }
 
   cover::CoverOperation op;
-  switch (state) {
-    case STA_OPENING:
-      op = cover::COVER_OPERATION_OPENING;
-      break;
-    case STA_CLOSING:
-      op = cover::COVER_OPERATION_CLOSING;
-      break;
-    case STA_OPENED:
-    case STA_CLOSED:
-    case STA_STOPPED:
-    case STA_PART_OPENED:
-    default:
-      op = cover::COVER_OPERATION_IDLE;
-      break;
+  if (leaf_seq_active) {
+    op = cover::COVER_OPERATION_CLOSING;
+  } else {
+    switch (state) {
+      case STA_OPENING:
+        op = cover::COVER_OPERATION_OPENING;
+        break;
+      case STA_CLOSING:
+        op = cover::COVER_OPERATION_CLOSING;
+        break;
+      case STA_OPENED:
+      case STA_CLOSED:
+      case STA_STOPPED:
+      case STA_PART_OPENED:
+      case STA_PART_OPENED_2:
+      case STA_PART_OPENED_3:
+      default:
+        op = cover::COVER_OPERATION_IDLE;
+        break;
+    }
   }
 
   bool changed = false;
