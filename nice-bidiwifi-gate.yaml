@@ -125,6 +125,10 @@ sensor:
   - platform: nice_bidiwifi
     position:
       name: "Gate Position"
+    leaf_1_position:
+      name: "Leaf 1 Position"
+    leaf_2_position:
+      name: "Leaf 2 Position"
     encoder_value:
       name: "Encoder Raw"
     maneuver_count:
@@ -145,6 +149,10 @@ text_sensor:
       name: "Hardware"
     gate_status:
       name: "Status"
+    leaf_1_status:
+      name: "Leaf 1 Status"
+    leaf_2_status:
+      name: "Leaf 2 Status"
     manufacturer:
       name: "Manufacturer"
     last_stop_reason:
@@ -152,15 +160,27 @@ text_sensor:
     diagnostic_parameters:
       name: "Diagnostic Parameters"
 
-# Diagnostics
+# Diagnostics & per-leaf open/closed state
 binary_sensor:
   - platform: nice_bidiwifi
+    leaf_1_open:
+      name: "Leaf 1 Open"
+    leaf_2_open:
+      name: "Leaf 2 Open"
     photocell:
       name: "Photocell"
     limit_switch_open:
       name: "Limit Open"
     limit_switch_close:
       name: "Limit Close"
+    limit_switch_open_m1:
+      name: "Limit Open M1"
+    limit_switch_close_m1:
+      name: "Limit Close M1"
+    limit_switch_open_m2:
+      name: "Limit Open M2"
+    limit_switch_close_m2:
+      name: "Limit Close M2"
     obstacle:
       name: "Obstacle Detected"
     locked:
@@ -174,7 +194,7 @@ binary_sensor:
     input_4:
       name: "Logic Input 4"
 
-# Configuration numbers (raw register bytes on the bus).
+# Configuration numbers (raw register bytes on the bus + software leaf close delay).
 # Force: template selects below (encoded bytes; not always 1–100 “%” on every Nice board).
 # Speed (0x42/0x43): this component uses 1–100 as Bus-T4 speed % (see README). CL201 logs showed e.g. 6 → 6%;
 # the old Robus/OView preset ladder (27,35,45,60,80,100) was wrong for this drive — use the number entities.
@@ -196,6 +216,17 @@ number:
     closing_speed:
       name: "Closing speed"
       mode: SLIDER
+    # Native controller leaf phase-shift registers (0x28 / 0x29), where supported by the board
+    opening_offset:
+      name: "Opening Offset"
+      mode: SLIDER
+    closing_offset:
+      name: "Closing Offset"
+      mode: SLIDER
+    # Software delay between leaf 1 and leaf 2 when Leaf Close Mode is set to "Delayed"
+    leaf_close_delay:
+      name: "Leaf Close Delay"
+      mode: SLIDER
     photo_close_time:
       name: "Photo Close Time"
     photo_close_mode:
@@ -210,6 +241,12 @@ number:
 #   (see extracted text; additional Bus-T4 encodings are not named there).
 # - nice_dmbm_integration_protocol.pdf: no per-tier force/speed names; position uses "A value between 0 and 100" (different function).
 select:
+  - platform: nice_bidiwifi
+    leaf_close_mode:
+      name: "Leaf Close Mode"
+    first_closing_leaf:
+      name: "First Closing Leaf"
+
   - platform: template
     name: "L2 L5 — Force open"
     id: motor_force_open_select

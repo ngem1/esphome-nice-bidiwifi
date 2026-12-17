@@ -54,22 +54,39 @@ position% = (0x11 current − 0x19 closed) / (0x18 open − 0x19 closed) × 100
 
 **Walky** controllers use **1-byte** position values; most others use two-byte values (and some use a three-byte layout).
 
-### 2. Time-based estimation (fallback)
+### 2. Time-based estimation & per-leaf tracking (encoder-less controllers like Aria 400 / CL201)
 
-If encoder data is unavailable or stale during a move, position is estimated from elapsed time and **learned** open/close durations:
+If the controller does not have a working encoder (for example **Nice Home Aria 400 / CL201**, where `0x11` and `0x18` stay at `0`), the hub automatically detects that no valid encoder is present and switches to time-based position estimation instead of letting `0` readings overwrite the position:
 
-- Durations are captured on **complete** movements (e.g. fully closed → fully open) and **persisted** across reboots when **`auto_learn_timing`** is true (default). With **`auto_learn_timing: false`**, flash is not updated and **`open_duration`** / **`close_duration`** in YAML define the timings used for time-based estimation.
+- Durations are captured on **complete** full-gate movements (e.g. fully closed → fully open) and **persisted** across reboots when **`auto_learn_timing`** is true (default). With **`auto_learn_timing: false`**, flash is not updated and **`open_duration`** / **`close_duration`** in YAML define the timings used for time-based estimation.
 - Before the first successful learn (or when a direction has no stored value yet), **`open_duration`** and **`close_duration`** act as fallbacks (defaults **20 s** each, same idea as [esphome-BusT4](https://github.com/makstech/esphome-BusT4)).
-- Only durations between about **3 seconds** and **5 minutes** are accepted; interrupted cycles do **not** update stored timings.
-- If a new measurement differs from the stored duration by more than about **10%**, the stored value is updated (adaptive re-learning).
+- Only durations between about **3 seconds** and **5 minutes** are accepted; interrupted or single-leaf cycles do **not** update stored full-gate timings.
+- Per-leaf open/closed state and position (**Leaf 1 / Master** and **Leaf 2 / Slave**) are tracked from controller status transitions (`Opened` / `Closed` / `Partially Opened` / `Stopped`), limit switches (`04/D1` byte 2), and individual leaf commands (`master_*` / `slave_*` / `partial_open_1`), exposed via `leaf_1_open`, `leaf_2_open`, `leaf_1_status`, `leaf_2_status`, `leaf_1_position`, and `leaf_2_position`.
 
-### 3. Limit switch confirmation
+### 3. Limit switch & BlueBus diagnostics
 
-Diagnostic **I/O** (`REG_DIAG_IO`) is read after relevant status changes. Limit-switch bits are used to snap position to **fully open** or **fully closed** when the automation status matches (`STA_OPENED` / `STA_CLOSED`), which corrects small drift in the time-based estimate.
+Diagnostic **I/O** (`04/D1`) and **BlueBus** (`04/D0`) are polled periodically and after state changes:
+- `04/D1` byte 0 reports live logical inputs (`input_1`..`input_3`; byte 14 for `input_4`).
+- `04/D1` byte 2 reports per-motor limit switches (`b0`=M1 Open, `b1`=M1 Close, `b2`=M2 Open, `b3`=M2 Close).
+- `04/D0` (27-byte multi-page BlueBus status) reports live photocell beam interruption (`photocell`).
+- `04/01` bytes 2–3 and `04/DA` (maneuver log) report `last_stop_reason` and `obstacle`.
 
 ### 4. Periodic status refresh
 
-Roughly every **15 seconds** the hub requests **status** again (and maneuver count, using `REG_TOTAL_COUNT` or `REG_NUM_MOVEMENTS` depending on the controller). That recovers from missed packets and picks up changes from remotes or the panel.
+Roughly every **15 seconds** the hub requests **status** again (and maneuver/maintenance counters). That recovers from missed packets and picks up changes from remotes or the panel.
+
+## Dual-Leaf Closing Control
+
+Dual-leaf swing gates support two complementary ways to control how the leaves close:
+
+1. **Controller-native phase shift registers (`opening_offset` `0x28` / `closing_offset` `0x29`)**:
+   - Exposed under `number:` for boards that support hardware leaf phase shift (e.g. MC800 `0–100%`). Runs directly inside the Nice control unit for all triggers (remotes, wall switches, HA).
+2. **ESPHome software leaf-closing sequencing (`select:` + `leaf_close_delay`)**:
+   - Applied automatically whenever you press **Close** on the main `Gate` cover entity, and persisted across reboots:
+     - **`Controller Default`** — sends standard `Close` (`0x04`) and lets the Nice control unit manage leaf timing.
+     - **`Delayed`** — sends close to the chosen first leaf (`Master` or `Slave`), waits **`Leaf Close Delay`** seconds (`0–60 s`), then sends close to the second leaf.
+     - **`Sequential`** — sends close to the first leaf, polls status until that leaf finishes closing, verifies safety (photocell clear and no fault/obstacle), then sends close to the second leaf.
+   - Any manual command (`Stop`, `Open`, `Step by Step`), reverse movement, photocell interruption, or obstacle/fault immediately cancels an active closing sequence.
 
 ## Hardware Setup
 

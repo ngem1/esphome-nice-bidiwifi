@@ -102,6 +102,8 @@ const char *t4_auto_status_name(uint8_t status) {
     case STA_SEARCH_DEV: return "Searching Devices";
     case STA_SEARCH_POS: return "Searching Positions";
     case STA_PART_OPENED: return "Partially Opened";
+    case STA_PART_OPENED_2: return "Partially Opened 2";
+    case STA_PART_OPENED_3: return "Partially Opened 3";
     default: return "Unknown";
   }
 }
@@ -147,19 +149,47 @@ const char *t4_control_cmd_name(uint8_t cmd) {
   }
 }
 
-const char *t4_stop_reason_name(uint8_t reason) {
-  switch (reason) {
-    case STOP_NORMAL: return "Normal";
-    case STOP_OBSTACLE_ENCODER: return "Obstacle (encoder)";
-    case STOP_OBSTACLE_FORCE: return "Obstacle (force)";
-    case STOP_PHOTO_INTERVENTION: return "Photo intervention";
-    case STOP_HALT: return "Halt";
-    case STOP_EMERGENCY: return "Emergency";
-    case STOP_ELECTRIC_ANOMALY: return "Electrical anomaly";
-    case STOP_BLOCKED: return "Blocked";
-    case STOP_TIMEOUT: return "Timeout";
+const char *t4_fault_code_name(uint8_t fault_code) {
+  switch (fault_code) {
+    case FAULT_NONE: return "Normal";
+    case FAULT_BLUEBUS_ERROR: return "BlueBus error";
+    case FAULT_PHOTO_INTERVENTION: return "Photocell intervention";
+    case FAULT_OBSTACLE_FORCE: return "Obstacle (force limiter)";
+    case FAULT_STOP_INPUT: return "STOP input";
+    case FAULT_PARAM_ERROR: return "Internal parameter error";
+    case FAULT_MAX_MANEUVERS: return "Max maneuvers per hour";
+    case FAULT_ELECTRIC_ANOMALY: return "Electrical anomaly";
+    case FAULT_BLOCKING_CMD: return "Blocking command active";
+    case FAULT_BLOCKED: return "Automation blocked";
+    case FAULT_OBSTACLE_ENCODER: return "Obstacle (encoder)";
+    case FAULT_MOTOR_FAULT: return "Motor fault";
     default: return "Unknown";
   }
+}
+
+const char *t4_dmp_status_name(uint8_t status) {
+  switch (status) {
+    case DMP_OK: return "OK";
+    case DMP_NO_INFO: return "INFO not implemented";
+    case DMP_NO_GET: return "GET not implemented";
+    case DMP_NO_SET: return "SET not implemented";
+    case DMP_MALFORMED: return "Malformed operation";
+    case DMP_UNSUPPORTED: return "Register not supported";
+    case DMP_NO_DEVICE: return "Device not present";
+    default: return "Unknown error";
+  }
+}
+
+bool t4_is_obstacle_fault(uint8_t fault_code) {
+  return fault_code == FAULT_OBSTACLE_FORCE || fault_code == FAULT_OBSTACLE_ENCODER;
+}
+
+bool t4_is_obstacle_adv_diag(uint8_t adv_diag) {
+  return adv_diag == 12 || adv_diag == 13 || adv_diag == 32;
+}
+
+bool t4_is_photo_adv_diag(uint8_t adv_diag) {
+  return adv_diag == 17 || adv_diag == 18 || adv_diag == 23 || adv_diag == 24;
 }
 
 const char *t4_register_name(uint8_t reg) {
@@ -245,9 +275,10 @@ const char *t4_register_name(uint8_t reg) {
     case REG_TOTAL_COUNT: return "Total Count";
     case REG_MAINT_CANCEL: return "Maintenance Cancel";
     case REG_NUM_MOVEMENTS: return "Number of Movements";
-    case REG_DIAG_BB: return "Diagnostics Blackbox";
+    case REG_DIAG_BB: return "BlueBus Devices";
     case REG_DIAG_IO: return "Diagnostics I/O";
     case REG_DIAG_PAR: return "Diagnostics Parameters";
+    case REG_MANEUVER_LOG: return "Maneuver Log";
     default: return "Unknown";
   }
 }

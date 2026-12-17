@@ -24,6 +24,14 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional("maintenance_threshold"): sensor.sensor_schema(
             accuracy_decimals=0,
         ),
+        cv.Optional("leaf_1_position"): sensor.sensor_schema(
+            unit_of_measurement="%",
+            accuracy_decimals=1,
+        ),
+        cv.Optional("leaf_2_position"): sensor.sensor_schema(
+            unit_of_measurement="%",
+            accuracy_decimals=1,
+        ),
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -34,6 +42,8 @@ SENSOR_KEYS = {
     "maneuver_count": "set_maneuver_count_sensor",
     "maintenance_count": "set_maintenance_count_sensor",
     "maintenance_threshold": "set_maintenance_threshold_sensor",
+    "leaf_1_position": "set_leaf_1_position_sensor",
+    "leaf_2_position": "set_leaf_2_position_sensor",
 }
 
 

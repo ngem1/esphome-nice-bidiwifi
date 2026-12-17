@@ -17,6 +17,13 @@ static const uint32_t T4_DISCOVERY_INTERVAL_MS = 10000;
 static const uint32_t T4_POSITION_POLL_MS = 500;
 static const uint32_t T4_STATUS_REFRESH_MS = 15000;
 static const uint32_t T4_IO_POLL_MS = 5000;
+static const uint32_t T4_LEAF_CLOSE_STATUS_POLL_MS = 500;
+static const uint32_t T4_LEAF_CLOSE_START_TIMEOUT_MS = 4000;
+static const uint32_t T4_LEAF_CLOSE_PREFLASH_TIMEOUT_MS = 15000;
+static const uint32_t T4_LEAF_CLOSE_SETTLE_MS = 600;
+static const uint32_t T4_LEAF_CLOSE_MAX_WAIT_MS = 90000;
+static const uint32_t T4_LEAF_CLOSE_MAX_DELAY_MS = 60000;
+static const uint32_t T4_TIME_ESTIMATE_INTERVAL_MS = 250;
 
 // Discovery backoff intervals (ms)
 static const uint32_t T4_DISCOVERY_BACKOFF[] = {1000, 2000, 4000, 8000, 10000};
@@ -205,6 +212,7 @@ enum T4Register : uint8_t {
   REG_DIAG_BB = 0xD0,
   REG_DIAG_IO = 0xD1,
   REG_DIAG_PAR = 0xD2,
+  REG_MANEUVER_LOG = 0xDA,
 };
 
 // DMP request types
@@ -214,7 +222,18 @@ enum T4RunCmd : uint8_t {
   RUN_SET = 0xA9,
 };
 
-// Automation status values
+// DMP response status codes (byte d[13])
+enum T4DmpStatus : uint8_t {
+  DMP_OK = 0x00,
+  DMP_NO_INFO = 0xF0,
+  DMP_NO_GET = 0xF1,
+  DMP_NO_SET = 0xF2,
+  DMP_MALFORMED = 0xFC,
+  DMP_UNSUPPORTED = 0xFD,
+  DMP_NO_DEVICE = 0xFE,
+};
+
+// Automation status values (04/01 byte 0 and DEP state event byte 2)
 enum T4AutoStatus : uint8_t {
   STA_STOPPED = 0x01,
   STA_OPENING = 0x02,
@@ -226,19 +245,24 @@ enum T4AutoStatus : uint8_t {
   STA_SEARCH_DEV = 0x08,
   STA_SEARCH_POS = 0x09,
   STA_PART_OPENED = 0x10,
+  STA_PART_OPENED_2 = 0x11,
+  STA_PART_OPENED_3 = 0x12,
 };
 
-// Maneuver stop/error reasons (from DIAG_BB register 0xD0)
-enum T4StopReason : uint8_t {
-  STOP_NORMAL = 0x00,
-  STOP_OBSTACLE_ENCODER = 0x01,
-  STOP_OBSTACLE_FORCE = 0x02,
-  STOP_PHOTO_INTERVENTION = 0x03,
-  STOP_HALT = 0x04,
-  STOP_EMERGENCY = 0x05,
-  STOP_ELECTRIC_ANOMALY = 0x06,
-  STOP_BLOCKED = 0x07,
-  STOP_TIMEOUT = 0x08,
+// Fault / flash codes (04/01 byte 2, DEP state event flash byte, and 04/DA maneuver log)
+enum T4FaultCode : uint8_t {
+  FAULT_NONE = 0,
+  FAULT_BLUEBUS_ERROR = 1,
+  FAULT_PHOTO_INTERVENTION = 2,
+  FAULT_OBSTACLE_FORCE = 3,
+  FAULT_STOP_INPUT = 4,
+  FAULT_PARAM_ERROR = 5,
+  FAULT_MAX_MANEUVERS = 6,
+  FAULT_ELECTRIC_ANOMALY = 7,
+  FAULT_BLOCKING_CMD = 8,
+  FAULT_BLOCKED = 9,
+  FAULT_OBSTACLE_ENCODER = 10,
+  FAULT_MOTOR_FAULT = 11,
 };
 
 // Motor types
@@ -281,8 +305,16 @@ const char *t4_auto_status_name(uint8_t status);
 // Get control command name string
 const char *t4_control_cmd_name(uint8_t cmd);
 
-// Get stop reason name string
-const char *t4_stop_reason_name(uint8_t reason);
+// Get fault / stop reason name string (04/01 byte 2, 04/DA, DEP flash byte)
+const char *t4_fault_code_name(uint8_t fault_code);
+
+// Get DMP status code name string
+const char *t4_dmp_status_name(uint8_t status);
+
+// Check if fault code or advanced diagnostic byte (04/01 byte 3) indicates an obstacle
+bool t4_is_obstacle_fault(uint8_t fault_code);
+bool t4_is_obstacle_adv_diag(uint8_t adv_diag);
+bool t4_is_photo_adv_diag(uint8_t adv_diag);
 
 // Get register name string
 const char *t4_register_name(uint8_t reg);

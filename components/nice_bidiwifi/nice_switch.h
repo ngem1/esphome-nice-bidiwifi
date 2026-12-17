@@ -15,15 +15,16 @@ class NiceSwitch : public switch_::Switch, public Component {
 
   void set_hub(NiceBidiWiFi *hub) { this->hub_ = hub; }
   void set_register_id(uint8_t reg) { this->register_id_ = reg; }
+  uint8_t get_register_id() const { return this->register_id_; }
+
+  /// Called by hub when a GET response is received for this switch's register.
+  void publish_value(bool value) { this->publish_state(value); }
 
  protected:
   void write_state(bool state) override;
-  void on_state_change_();
 
   NiceBidiWiFi *hub_{nullptr};
   uint8_t register_id_{0};
-  /// Ignore hub-driven on_state briefly after write_state (I/O/position notify can run before GET).
-  uint32_t write_ignore_start_ms_{0};
 };
 
 }  // namespace nice_bidiwifi
